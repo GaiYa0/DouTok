@@ -36,3 +36,20 @@ func (a *Adapter) CheckAccount(ctx context.Context, options ...accountoptions.Ch
 		},
 	)
 }
+
+func (a *Adapter) Bind(ctx context.Context, accountId int64, voucherType api.VoucherType, voucher string) error {
+	resp, err := a.account.Bind(ctx, &api.BindRequest{
+		AccountId:   accountId,
+		VoucherType: voucherType,
+		Voucher:     voucher,
+	})
+	return respcheck.Check[*api.Metadata](resp, err)
+}
+
+func (a *Adapter) Unbind(ctx context.Context, accountId int64, voucherType api.VoucherType) error {
+	resp, err := a.account.Unbind(ctx, &api.UnbindRequest{
+		AccountId:   accountId,
+		VoucherType: voucherType,
+	})
+	return respcheck.Check[*api.Metadata](resp, err)
+}

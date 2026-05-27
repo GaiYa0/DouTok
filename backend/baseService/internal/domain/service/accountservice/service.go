@@ -49,6 +49,10 @@ func (s *Service) checkAccountUnique(ctx context.Context, account *account.Accou
 }
 
 func (s *Service) Create(ctx context.Context, mobile, email, password string) (int64, error) {
+	if mobile == "" && email == "" {
+		return 0, errors.New("mobile or email is required")
+	}
+
 	account := account.NewAccount(
 		account.WithMobile(mobile),
 		account.WithEmail(email),
@@ -177,12 +181,30 @@ func (s *Service) Bind(ctx context.Context, id int64, voucherType api.VoucherTyp
 		return errors.New("账户id不能为空")
 	}
 
+	if voucher == "" {
+		return errors.New("绑定值不能为空")
+	}
+
 	var column field.Expr
 	switch voucherType {
-	case api.VoucherType_VOUCHER_EMAIL:
-		column = query.Q.Account.Email
 	case api.VoucherType_VOUCHER_PHONE:
+		exist, err := s.account.IsMobileExist(ctx, voucher)
+		if err != nil {
+			return err
+		}
+		if exist {
+			return errors.New("该手机号已被其他账户绑定")
+		}
 		column = query.Q.Account.Mobile
+	case api.VoucherType_VOUCHER_EMAIL:
+		exist, err := s.account.IsEmailExist(ctx, voucher)
+		if err != nil {
+			return err
+		}
+		if exist {
+			return errors.New("该邮箱已被其他账户绑定")
+		}
+		column = query.Q.Account.Email
 	default:
 		return errors.New("不支持的类型")
 	}

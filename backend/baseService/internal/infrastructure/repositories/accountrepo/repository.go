@@ -75,7 +75,7 @@ func (r *PersistRepository) IsEmailExist(ctx context.Context, email string) (boo
 
 func (r *PersistRepository) ClearColumn(ctx context.Context, column field.Expr) error {
 	return dbtx.TxDo(ctx, func(tx *query.QueryTx) error {
-		_, err := tx.WithContext(ctx).Account.Update(column, nil)
+		_, err := tx.WithContext(ctx).Account.Update(column, "")
 		return err
 	})
 }

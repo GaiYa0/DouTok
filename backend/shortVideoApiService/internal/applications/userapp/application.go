@@ -3,6 +3,7 @@ package userapp
 import (
 	"context"
 	"fmt"
+	baseapi "github.com/cloudzenith/DouTok/backend/baseService/api"
 	"github.com/cloudzenith/DouTok/backend/shortVideoApiService/api/svapi"
 	"github.com/cloudzenith/DouTok/backend/shortVideoApiService/internal/infrastructure/adapter/baseadapter"
 	"github.com/cloudzenith/DouTok/backend/shortVideoApiService/internal/infrastructure/adapter/baseadapter/accountoptions"
@@ -114,6 +115,16 @@ func (a *Application) setToken2Header(ctx context.Context, claim *claims.Claims)
 }
 
 func (a *Application) Login(ctx context.Context, request *svapi.LoginRequest) (*svapi.LoginResponse, error) {
+	if request.GetMobile() == "" && request.GetEmail() == "" {
+		return nil, errorx.New(1, "mobile or email is required")
+	}
+	if request.GetMobile() != "" && !isValidMobile(request.GetMobile()) {
+		return nil, errorx.New(1, "invalid mobile format")
+	}
+	if request.GetEmail() != "" && !isValidEmail(request.GetEmail()) {
+		return nil, errorx.New(1, "invalid email format")
+	}
+
 	accountId, err := a.base.CheckAccount(
 		ctx,
 		accountoptions.CheckAccountWithMobile(request.GetMobile()),
@@ -130,7 +141,7 @@ func (a *Application) Login(ctx context.Context, request *svapi.LoginRequest) (*
 		return nil, errorx.New(1, "failed to get user info")
 	}
 
-	token, err := a.setToken2Header(ctx, claims.New(user.Id))
+	token, err := a.setToken2Header(ctx, claims.NewWithAccount(user.Id, accountId))
 	if err != nil {
 		log.Context(ctx).Error("failed to generate token: %v", err)
 		return nil, errorx.New(1, "failed to generate token")
@@ -141,6 +152,16 @@ func (a *Application) Login(ctx context.Context, request *svapi.LoginRequest) (*
 }
 
 func (a *Application) Register(ctx context.Context, request *svapi.RegisterRequest) (*svapi.RegisterResponse, error) {
+	if request.Mobile == "" && request.Email == "" {
+		return nil, errorx.New(1, "mobile or email is required")
+	}
+	if request.Mobile != "" && !isValidMobile(request.Mobile) {
+		return nil, errorx.New(1, "invalid mobile format")
+	}
+	if request.Email != "" && !isValidEmail(request.Email) {
+		return nil, errorx.New(1, "invalid email format")
+	}
+
 	if err := a.base.ValidateVerificationCode(ctx, request.CodeId, request.Code); err != nil {
 		return nil, errorx.New(1, "invalid verification code")
 	}
@@ -198,13 +219,59 @@ func (a *Application) UpdateUserInfo(ctx context.Context, request *svapi.UpdateU
 }
 
 func (a *Application) BindUserVoucher(ctx context.Context, request *svapi.BindUserVoucherRequest) (*svapi.BindUserVoucherResponse, error) {
-	//TODO implement me
-	panic("implement me")
+	accountId, err := claims.GetAccountId(ctx)
+	if err != nil {
+		return nil, errorx.New(1, "failed to get account id from token")
+	}
+
+	if request.Voucher == "" {
+		return nil, errorx.New(1, "voucher value is required")
+	}
+
+	var vt baseapi.VoucherType
+	switch request.VoucherType {
+	case svapi.VoucherType_PHONE:
+		if !isValidMobile(request.Voucher) {
+			return nil, errorx.New(1, "invalid mobile format")
+		}
+		vt = baseapi.VoucherType_VOUCHER_PHONE
+	case svapi.VoucherType_EMAIL:
+		if !isValidEmail(request.Voucher) {
+			return nil, errorx.New(1, "invalid email format")
+		}
+		vt = baseapi.VoucherType_VOUCHER_EMAIL
+	default:
+		return nil, errorx.New(1, "unsupported voucher type")
+	}
+
+	if err := a.base.Bind(ctx, accountId, vt, request.Voucher); err != nil {
+		log.Context(ctx).Errorf("failed to bind voucher: %v", err)
+		return nil, errorx.New(1, "failed to bind voucher")
+	}
+	return &svapi.BindUserVoucherResponse{}, nil
 }
 
 func (a *Application) UnbindUserVoucher(ctx context.Context, request *svapi.UnbindUserVoucherRequest) (*svapi.UnbindUserVoucherResponse, error) {
-	//TODO implement me
-	panic("implement me")
+	accountId, err := claims.GetAccountId(ctx)
+	if err != nil {
+		return nil, errorx.New(1, "failed to get account id from token")
+	}
+
+	var vt baseapi.VoucherType
+	switch request.VoucherType {
+	case svapi.VoucherType_PHONE:
+		vt = baseapi.VoucherType_VOUCHER_PHONE
+	case svapi.VoucherType_EMAIL:
+		vt = baseapi.VoucherType_VOUCHER_EMAIL
+	default:
+		return nil, errorx.New(1, "unsupported voucher type")
+	}
+
+	if err := a.base.Unbind(ctx, accountId, vt); err != nil {
+		log.Context(ctx).Errorf("failed to unbind voucher: %v", err)
+		return nil, errorx.New(1, "failed to unbind voucher")
+	}
+	return &svapi.UnbindUserVoucherResponse{}, nil
 }
 
 var _ svapi.UserServiceHTTPServer = (*Application)(nil)

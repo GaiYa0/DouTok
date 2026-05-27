@@ -97,7 +97,7 @@ message RegisterRequest {
     string mobile = 1;
     string email = 2;
     string password = 3 [
-        (buf.validate.field).string.min_len = 6,
+        (buf.validate.field).string.min_len = 8,
         (buf.validate.field).string.max_len = 50
     ];
     // @gotags: json:"code_id,omitempty,string"
@@ -111,8 +111,8 @@ message RegisterResponse {
 }
 
 message LoginRequest {
-    string mobile = 1 [(buf.validate.field).string.pattern = "^\\+?[1-9]\\d{1,14}$"];
-    string email = 2 [(buf.validate.field).string.email = true];
+    string mobile = 1;
+    string email = 2;
     string password = 3 [
         (buf.validate.field).string.min_len = 8,
         (buf.validate.field).string.max_len = 50
